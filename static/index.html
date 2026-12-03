@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>书刊拼版折手系统</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">折</span>
+    <div>
+      <h1>书刊拼版折手系统</h1>
+      <p class="sub">折页几何模拟 · 套帖/叠帖 · 爬移补偿 · 印版可视化</p>
+    </div>
+  </div>
+  <div class="topbar-right">
+    <span id="engineStatus" class="status-pill">引擎就绪</span>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- 左侧参数面板 -->
+  <aside class="panel params">
+    <h2>工艺参数</h2>
+    <form id="paramForm">
+      <div class="field">
+        <label>成品开本</label>
+        <select id="trim"></select>
+        <div class="custom-row" id="trimCustom" hidden>
+          <input type="number" id="trimW" placeholder="宽 mm" min="20" step="0.5">
+          <input type="number" id="trimH" placeholder="高 mm" min="20" step="0.5">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>成品页数</label>
+        <input type="number" id="pages" value="64" min="4" step="4">
+      </div>
+
+      <div class="field">
+        <label>上机纸尺寸</label>
+        <select id="sheet"></select>
+        <div class="custom-row" id="sheetCustom" hidden>
+          <input type="number" id="sheetW" placeholder="宽 mm" min="100" step="1">
+          <input type="number" id="sheetH" placeholder="高 mm" min="100" step="1">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>装订方式</label>
+        <select id="binding"></select>
+      </div>
+
+      <div class="field">
+        <label>整帖页数</label>
+        <select id="sigSize">
+          <option value="4">4 页（1 折）</option>
+          <option value="8">8 页（2 折）</option>
+          <option value="16" selected>16 页（3 折）</option>
+          <option value="32">32 页（4 折）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>折页方式</label>
+        <select id="method"></select>
+      </div>
+
+      <div class="field">
+        <label>纸张克重 (g/m²)
+          <span class="hint" id="thicknessHint"></span>
+        </label>
+        <input type="number" id="gsm" value="80" min="40" max="400" step="1">
+      </div>
+
+      <div class="field">
+        <label>书脊侧</label>
+        <select id="spineSide">
+          <option value="left" selected>左订（横排右翻）</option>
+          <option value="right">右订（竖排左翻）</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>中缝/铣背余量 (mm)</label>
+        <input type="number" id="gutter" value="0" min="0" step="0.5">
+      </div>
+
+      <button type="submit" class="btn-primary">计算拼版</button>
+    </form>
+
+    <div id="warnings" class="warnings"></div>
+  </aside>
+
+  <!-- 右侧结果区 -->
+  <section class="panel results">
+    <div class="results-head">
+      <div>
+        <h2 id="resultTitle">拼版结果</h2>
+        <p id="resultSummary" class="sub">填写左侧参数后点击“计算拼版”</p>
+      </div>
+      <div class="sig-tabs" id="sigTabs"></div>
+    </div>
+
+    <div class="view-toggle">
+      <button class="seg active" data-view="plate">印版视图</button>
+      <button class="seg" data-view="fold">折叠模拟</button>
+      <button class="seg" data-view="sheet">上机布局</button>
+    </div>
+
+    <!-- 印版视图 -->
+    <div id="plateView" class="view">
+      <div class="plate-grid">
+        <div class="plate-block">
+          <h3>正面印版（贴印版正面读）</h3>
+          <div id="frontPlate" class="plate"></div>
+        </div>
+        <div class="plate-block">
+          <h3>反面印版（从纸背读，已镜像）</h3>
+          <div id="backPlate" class="plate"></div>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="swatch sw-front"></i>纸正面 / 奇页槽</span>
+        <span><i class="swatch sw-back"></i>纸反面 / 偶页槽</span>
+        <span><i class="swatch sw-blank"></i>空白页</span>
+        <span class="hint">格内数字＝全书页码，左下角为字头旋转角，箭头示爬移方向</span>
+      </div>
+    </div>
+
+    <!-- 折叠模拟视图 -->
+    <div id="foldView" class="view" hidden>
+      <div class="fold-controls">
+        <button id="foldPrev" class="btn-ghost">◀ 上一折</button>
+        <span id="foldStepLabel" class="fold-step-label">平纸</span>
+        <button id="foldNext" class="btn-ghost">下一折 ▶</button>
+        <button id="foldPlay" class="btn-ghost">▶ 自动折叠</button>
+        <button id="foldReset" class="btn-ghost">复位</button>
+      </div>
+      <div class="fold-stage-wrap">
+        <div id="fold3d" class="fold3d-stage"></div>
+      </div>
+      <p class="hint" id="foldLog"></p>
+    </div>
+
+    <!-- 上机布局视图 -->
+    <div id="sheetView" class="view" hidden>
+      <div class="sheet-toggle">
+        <button class="seg active" data-side="front">正面</button>
+        <button class="seg" data-side="back">反面</button>
+      </div>
+      <div id="sheetCanvasWrap" class="sheet-wrap"></div>
+      <div id="sheetInfo" class="hint"></div>
+    </div>
+  </section>
+</main>
+
+<script src="app.js"></script>
+</body>
+</html>
