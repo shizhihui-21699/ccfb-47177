@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>书刊拼版折手系统</title>
+  <meta name="description" content="Python + 原生 JS 的书刊开本、折法、配帖、爬移补偿与折叠模拟系统">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <h1>书刊拼版折手系统 <span class="badge">Python 核心 · 原生 JS · 离线可用</span></h1>
+    <p>输入成品开本、页数、上机纸尺寸与装订方式，自动计算垂直交叉折 / 平行风琴折的正反版页码位置、头脚朝向、小帖拆分、骑马订套帖嵌套与爬移补偿，并可在网页中逐步折叠核对。</p>
+  </header>
+
+  <main class="layout">
+    <aside class="panel controls" aria-label="工艺参数输入">
+      <h2 class="section-title">工艺参数</h2>
+      <form id="jobForm" autocomplete="off">
+        <div class="field">
+          <label class="block" for="formatPreset">成品开本</label>
+          <select id="formatPreset"></select>
+          <div class="row2" style="margin-top:8px">
+            <input id="pageWidth" type="number" min="20" step="0.1" aria-label="成品宽度毫米">
+            <input id="pageHeight" type="number" min="20" step="0.1" aria-label="成品高度毫米">
+          </div>
+          <div class="hint">单位 mm，宽×高为读者正向尺寸；常见 16 开为 210×285。</div>
+        </div>
+
+        <div class="field">
+          <label class="block" for="pageCount">全书页数</label>
+          <input id="pageCount" type="number" min="1" step="1" value="32">
+          <div class="hint">页码按页计；系统会把不足 4 的倍数自动补空白页。</div>
+        </div>
+
+        <div class="field">
+          <label class="block" for="sheetPreset">上机纸尺寸</label>
+          <select id="sheetPreset"></select>
+          <div class="row2" style="margin-top:8px">
+            <input id="sheetWidth" type="number" min="50" step="0.1" aria-label="上机纸宽度毫米">
+            <input id="sheetHeight" type="number" min="50" step="0.1" aria-label="上机纸高度毫米">
+          </div>
+          <div class="hint">印版视图 x 向右、y 向下，叼口在底边；889×597 是大度对开横用。</div>
+        </div>
+
+        <div class="field">
+          <label class="block">装订方式</label>
+          <div class="radio-grid">
+            <label class="radio-card">
+              <input type="radio" name="binding" value="saddle" checked>
+              <strong>骑马订</strong><span>套帖嵌套 · 页码对称 · 爬移补偿</span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="binding" value="perfect">
+              <strong>无线胶订</strong><span>叠帖连续 · 铣背位 · 各帖独立折手</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="block">折法</label>
+          <div class="radio-grid">
+            <label class="radio-card">
+              <input type="radio" name="fold" value="cross" checked>
+              <strong>垂直交叉折</strong><span>折痕交替垂直，标准 16P 三折</span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="fold" value="parallel">
+              <strong>平行 / 风琴折</strong><span>折痕平行，页序与交叉折完全不同</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="block" for="signaturePages">每帖页数（折手规格）</label>
+          <select id="signaturePages">
+            <option value="auto" selected>自动（按纸幅和页数优选）</option>
+            <option value="16">16P 大帖（三折）</option>
+            <option value="8">8P 小帖（二折 / 风琴）</option>
+            <option value="4">4P 基本帖（对折）</option>
+          </select>
+          <div class="hint">余数自动拆成 8P / 4P 小帖，例如 200P = 12×16P + 1×8P。</div>
+        </div>
+
+        <div class="field">
+          <label class="block" for="paperStock">纸张与爬移参数</label>
+          <select id="paperStock"></select>
+          <div class="row2" style="margin-top:8px">
+            <div>
+              <label class="hint" for="paperGsm">克重 g/m²</label>
+              <input id="paperGsm" type="number" min="20" step="1" value="80">
+            </div>
+            <div>
+              <label class="hint" for="paperThickness">纸厚 mm</label>
+              <input id="paperThickness" type="number" min="0.01" step="0.005" value="0.100">
+            </div>
+          </div>
+          <div class="check-row">
+            <input id="creepEnabled" type="checkbox" checked>
+            <label for="creepEnabled">启用骑马订爬移补偿</label>
+          </div>
+          <div class="row2">
+            <select id="creepMethod" aria-label="爬移算法">
+              <option value="caliper">按纸厚几何估算</option>
+              <option value="gsm">按克重经验式</option>
+            </select>
+            <input id="creepMaxMm" type="number" min="0" step="0.1" placeholder="最大量覆盖 mm" aria-label="最大爬移量覆盖">
+          </div>
+        </div>
+
+        <details class="advanced">
+          <summary>常见设备余量（可按本厂机台调整）</summary>
+          <div class="advanced-grid">
+            <div class="row2">
+              <div><label class="hint" for="bleed">单边出血 b mm</label><input id="bleed" type="number" value="3" step="0.5"></div>
+              <div><label class="hint" for="gripper">叼口 g mm</label><input id="gripper" type="number" value="11.5" step="0.5"></div>
+            </div>
+            <div class="row2" style="margin-top:8px">
+              <div><label class="hint" for="tail">拖梢 x mm</label><input id="tail" type="number" value="5" step="0.5"></div>
+              <div><label class="hint" for="sideGuide">拉规 l mm</label><input id="sideGuide" type="number" value="8" step="0.5"></div>
+            </div>
+            <div class="row2" style="margin-top:8px">
+              <div><label class="hint" for="millBack">胶订铣背 r mm</label><input id="millBack" type="number" value="2" step="0.5"></div>
+              <div class="check-row" style="margin:0">
+                <input id="padBlanks" type="checkbox" checked>
+                <label for="padBlanks">自动补空白页</label>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <div class="btn-row">
+          <button class="btn" id="generateBtn" type="submit">生成拼版方案</button>
+          <button class="btn secondary" id="resetBtn" type="button">恢复默认</button>
+        </div>
+        <div class="error-box" id="errorBox" role="alert"></div>
+      </form>
+    </aside>
+
+    <section class="workspace" aria-label="拼版结果">
+      <div class="panel card" id="summaryCard">
+        <h2>方案总览</h2>
+        <div class="summary-grid" id="summaryGrid"></div>
+        <div class="creep-box" id="creepBox"></div>
+      </div>
+
+      <div class="panel card">
+        <h2>工艺校验</h2>
+        <ul class="check-list" id="checkList"></ul>
+        <div id="suggestionBox" style="margin-top:12px; display:grid; gap:8px"></div>
+      </div>
+
+      <div class="panel card">
+        <h2>配帖 / 分帖顺序</h2>
+        <div class="signature-strip" id="signatureStrip"></div>
+      </div>
+
+      <div class="panel card">
+        <div class="viewer-toolbar">
+          <div class="toolbar-group">
+            <label class="hint" for="signatureSelect" style="margin:0">当前帖</label>
+            <select id="signatureSelect" class="compact"></select>
+          </div>
+          <div class="toolbar-group">
+            <div class="segmented" id="viewTabs" role="tablist" aria-label="视图">
+              <button type="button" data-view="plate" class="active">印版位置</button>
+              <button type="button" data-view="fold">折叠模拟</button>
+              <button type="button" data-view="table">坐标表</button>
+            </div>
+            <div class="segmented" id="sideTabs" aria-label="印版正反">
+              <button type="button" data-side="A" class="active">正面 / 正版</button>
+              <button type="button" data-side="B">反面 / 反版</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="plateView">
+          <div class="svg-scroll">
+            <svg id="plateSvg" class="plate-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="印版拼版示意图"></svg>
+          </div>
+          <div class="legend">
+            <span><i style="background:#174a7c"></i>页码（数字方向即成品头脚）</span>
+            <span><i style="background:#b91c1c"></i>折痕 / 书脊</span>
+            <span><i style="background:#0f766e"></i>爬移补偿位移</span>
+            <span>单位 mm；可横向滚动查看细节</span>
+          </div>
+        </div>
+
+        <div id="foldView" hidden>
+          <div class="fold-controls">
+            <button class="btn small" id="foldReset" type="button">重置</button>
+            <button class="btn small secondary" id="foldPrev" type="button">上一折</button>
+            <button class="btn small" id="foldPlay" type="button">播放折叠</button>
+            <button class="btn small secondary" id="foldNext" type="button">下一折</button>
+            <input id="foldRange" type="range" min="0" max="3" step="0.01" value="0" aria-label="折叠进度">
+          </div>
+          <div class="fold-step-text" id="foldStepText"></div>
+          <div class="svg-scroll">
+            <svg id="foldSvg" class="fold-svg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="折叠模拟"></svg>
+          </div>
+          <div class="note-box" id="foldNote"></div>
+          <div class="sequence-strip" id="sequenceStrip"></div>
+        </div>
+
+        <div id="tableView" hidden>
+          <div class="table-wrap">
+            <table id="placementTable">
+              <thead>
+                <tr>
+                  <th>全局页码</th><th>面</th><th>帖内序 q</th><th>列</th><th>行</th>
+                  <th>X mm</th><th>Y mm</th><th>宽 mm</th><th>高 mm</th>
+                  <th>旋转</th><th>头朝</th><th>爬移 X/Y</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="note-box">
+        算法依据常见平张机工艺参数：叼口 11～12mm、出血 3+3mm、拉规 3+(5～7)mm、胶订铣背 2+2mm；
+        交叉 16P 页位图已按《平版印刷拼版手册》1-1/1-3 图校准，骑马订 32P 外帖/内帖映射与 1-5/1-6 一致。
+        实际上机前请用纸张做 1:1 折手 dummy，并按本厂折页机栅栏/刀式配置核对折向。
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-note">
+    本地服务：<code>python3 server.py</code>；核心算法位于 <code>imposition/core.py</code>，测试：<code>python3 -m unittest discover -s tests</code>。
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
