@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>书刊拼版折手系统</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>书刊拼版折手系统</h1>
+  <span class="sub">制版车间 · 折手计算 / 版式排布 / 折页核对</span>
+</header>
+
+<main>
+  <section class="panel form">
+    <h2>工艺参数</h2>
+    <label>成品开本
+      <select id="presetPage">
+        <option value="210x285" selected>大度16开 210×285</option>
+        <option value="185x260">正度16开 185×260</option>
+        <option value="140x203">大度32开 140×203</option>
+        <option value="130x184">正度32开 130×184</option>
+        <option value="92x126">正度64开 92×126</option>
+        <option value="custom">自定义…</option>
+      </select>
+    </label>
+    <div class="row" id="customPage" hidden>
+      <label>成品宽 mm <input type="number" id="pageW" value="210" min="20"></label>
+      <label>成品高 mm <input type="number" id="pageH" value="285" min="20"></label>
+    </div>
+    <label>上机纸尺寸
+      <select id="presetSheet">
+        <option value="597x889" selected>大度对开 597×889</option>
+        <option value="889x1194">大度全张 889×1194</option>
+        <option value="546x787">正度对开 546×787</option>
+        <option value="787x1092">正度全张 787×1092</option>
+        <option value="444x597">大度四开 444×597</option>
+        <option value="393x546">正度四开 393×546</option>
+        <option value="custom">自定义…</option>
+      </select>
+    </label>
+    <div class="row" id="customSheet" hidden>
+      <label>纸宽 mm <input type="number" id="sheetW" value="597" min="50"></label>
+      <label>纸长 mm <input type="number" id="sheetH" value="889" min="50"></label>
+    </div>
+    <div class="row">
+      <label>总页数 <input type="number" id="pages" value="32" min="2" step="2"></label>
+      <label>装订方式
+        <select id="binding">
+          <option value="saddle" selected>骑马订(套帖)</option>
+          <option value="perfect">胶订(叠帖)</option>
+        </select>
+      </label>
+    </div>
+    <div class="row">
+      <label>折法
+        <select id="fold">
+          <option value="cross" selected>垂直交叉折</option>
+          <option value="parallel">平行折(包心)</option>
+          <option value="zigzag">平行折(风琴)</option>
+        </select>
+      </label>
+      <label>纸张/厚度
+        <select id="paper">
+          <option value="0.09">70g 胶版 ≈0.09</option>
+          <option value="0.10" selected>80g 胶版 ≈0.10</option>
+          <option value="0.09">105g 铜版 ≈0.09</option>
+          <option value="0.11">128g 铜版 ≈0.11</option>
+          <option value="0.14">157g 铜版 ≈0.14</option>
+          <option value="0.18">200g 铜版 ≈0.18</option>
+        </select>
+      </label>
+    </div>
+    <label>页面摆放
+      <select id="orient">
+        <option value="auto" selected>自动(取页数多的摆法)</option>
+        <option value="normal">正向</option>
+        <option value="rotated">横转90°</option>
+      </select>
+    </label>
+    <button id="calc">计算折手</button>
+    <div id="warnings" class="warnings"></div>
+  </section>
+
+  <section class="panel" id="result" hidden>
+    <h2>拼版方案 <span id="summary" class="sub"></span></h2>
+    <div id="creepNote" class="note"></div>
+    <div class="row tabs" id="sigTabs"></div>
+    <div class="row sides">
+      <div>
+        <h3>正面(阳图)</h3>
+        <canvas id="cvFront" width="520" height="380"></canvas>
+      </div>
+      <div>
+        <h3>背面(从纸背看)</h3>
+        <canvas id="cvBack" width="520" height="380"></canvas>
+      </div>
+    </div>
+    <p class="legend">▲ 页头朝上 &nbsp; ▼ 页头朝下(头对头/脚对脚) &nbsp;·&nbsp; 格内数字为页码,空为白页</p>
+  </section>
+
+  <section class="panel" id="foldPanel" hidden>
+    <h2>折页模拟核对 <span class="sub">把这一版纸折起来,核对页码顺序</span></h2>
+    <div class="row">
+      <button id="btnStep">单步折</button>
+      <button id="btnPlay">连续折完</button>
+      <button id="btnReset">展开复原</button>
+      <button id="btnVerify" disabled>逐页核对</button>
+      <span id="foldStatus" class="note"></span>
+    </div>
+    <canvas id="cvFold" width="1080" height="420"></canvas>
+    <div id="verifyOut" class="verify"></div>
+  </section>
+</main>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
